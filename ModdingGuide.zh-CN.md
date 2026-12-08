@@ -54,6 +54,15 @@ English version: [ModdingGuide.md](ModdingGuide.md)
   - [夜间地点](#夜间地点)
   - [鉴定物品](#鉴定物品)
   - [游戏结局](#游戏结局)
+  - [枪械与枪械配件](#枪械与枪械配件)
+    - [枪械配件](#枪械配件)
+    - [枪械](#枪械)
+    - [用编辑器摆放配件](#用编辑器摆放配件)
+    - [摆放文件](#摆放文件)
+    - [用代码写摆放数据](#用代码写摆放数据)
+    - [哪些配件能装在哪把枪上](#哪些配件能装在哪把枪上)
+    - [枪械订单与螺丝刀](#枪械订单与螺丝刀)
+    - [注意事项](#注意事项)
   - [窗口与显示器](#窗口与显示器)
   - [模组配置](#模组配置)
   - [游戏版本](#游戏版本)
@@ -141,8 +150,6 @@ Probably Stolen 内置了两个在开发和测试模组时必不可少的工具�
 
 启动时日志中会有一行 `[DevTools]`：找到文件时为 "Developer tools enabled"，否则为 "Developer tools disabled"，并附上游戏查找的完整路径。如果按 F8 没有反应，说明控制台是关闭的，请在 `Player.log`（`%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\Player.log`）中找到这一行，把路径与你放文件的位置对比。
 
-试玩版和测试版构建中根本不包含这些工具，`dev.txt` 在那里不起作用。请用完整版游戏进行开发。
-
 ### 调试控制台（F8）
 
 按 `F8` 打开或关闭控制台。它显示全部日志输出：`ModLog` 和 `Debug.Log` 的消息、警告，以及带堆栈跟踪的错误。你的模组自己的输出和模组加载器的输出始终显示。游戏本身的信息日志默认隐藏，需在 **F9 > Command > Toggle Verbose Log** 中开启；警告和错误始终显示。当 `Mods/` 文件夹中的某个模组加载失败时，控制台会在启动时自动打开。
@@ -170,7 +177,7 @@ Probably Stolen 内置了两个在开发和测试模组时必不可少的工具�
 在一局游戏中按 `F9`（在主菜单中不起作用）。主面板分为四列：**Store**（商店）、**Command**（命令）、**Spawn**（生成）和 **Special**（特殊），上方有一个搜索栏，可按名称筛选所有按钮。测试模组时有用的几个：
 
 - **Command > Toggle Verbose Log**：在 F8 控制台中显示游戏本身的信息日志。
-- **Special > Modding Panel**：打开一个独立的模组工具窗口：纸质手册编辑器、**Reload Mod Books**、纸质精灵图选择器和资源查看器（见[纸质手册](#纸质手册)）。
+- **Special > Modding Panel**：打开一个独立的模组工具窗口：纸质手册编辑器、**Reload Mod Books**、纸质精灵图选择器、资源查看器（见[纸质手册](#纸质手册)）以及 **Gun Mod Editor**（见[枪械与枪械配件](#枪械与枪械配件)）。
 
 许多按钮会永久改变当前存档（金钱、声望、解锁内容、生成的物品）。请在不怕弄坏的存档上测试。
 
@@ -199,7 +206,6 @@ public void OnDisable()
 - `AddDebugFunction(modId, category, name, action, tall = false)`：`category` 是 `ModHelper.DEBUG_CATEGORY_STORE / COMMAND / SPAWN / SPECIAL / MODDING / MARKETING` 之一（其他值会落入 Special 并给出警告）。前四个是 F9 主面板的列；`MODDING` 是独立窗口，从主面板 Special 列的“Modding Panel”按钮打开。`MARKETING` 仅为兼容保留，会落入 Special：Marketing Panel 是开发者专用窗口。`name` 请控制在三四个词以内；过长的名称会缩小以适应按钮。
 - `RemoveDebugFunctions(modId)` 移除你的模组注册的全部按钮，并返回移除的数量。
 - 你的回调抛出的异常会被捕获并记录到 F8 控制台，所以一个坏掉的按钮不会把整个菜单拖垮。
-- 受限构建中不存在 F9 菜单，这两个调用在那里不做任何事。
 
 **你自己的面板。** 如果模组的按钮多到不适合挤在共用的列里，可以注册一个自己的窗口，就像 Modding Panel 一样：每个分类一列，主面板上会自动出现一个打开它的按钮。
 
@@ -253,6 +259,7 @@ public void OnDisable()
 - **掉落表编辑**：把你的物品放进游戏的掉落表、修改或移除已有掉落，或者添加全新的表，可通过代码或 JSON 文件完成（[掉落表](#掉落表)）
 - **自定义 UI**：用游戏的控件从代码构建你自己的窗口和面板（设置、查看器、计数器）（[自定义 UI](#自定义-ui)）
 - **纸质手册**：游戏纸张风格的指南、名片和单页，用游戏内编辑器排版并保存为 JSON，附带打开它的物品（[纸质手册](#纸质手册)）
+- **枪械与枪械配件**：新的枪械和配件，以及每个配件在每把枪上的画法（精灵图、位置、图层、增加的格子、兼容性），用游戏内编辑器摆放并保存为 JSON（[枪械与枪械配件](#枪械与枪械配件)）
 - **机器窗口**、**游戏选项**、**人脉升级**、**起始方案与天赋**、**难度**、**夜间地点与事件**、**鉴定物品**、**游戏结局**、**窗口与显示器控制**：下文各有专门小节
 - **调试按钮与面板**：在 F9 开发菜单上添加你自己的按钮，或一整个属于你的面板（[开发工具](#添加你自己的调试按钮)）
 - **模组配置与模组数据**：带生成面板的类型化设置、按局保存的键值存储，以及你自己文件夹中的文件（[模组配置](#模组配置)、[保存模组数据](#保存模组数据)）
@@ -294,8 +301,10 @@ Mods/
     │   └── fr.csv              → "fr" 语言的文本
     ├── LootTables/
     │   └── drops.json          → 掉落表编辑，见"掉落表"
-    └── Books/
-        └── fuel_guide.json     → 一本纸质手册，见"纸质手册"
+    ├── Books/
+    │   └── fuel_guide.json     → 一本纸质手册，见"纸质手册"
+    └── GunMods/
+        └── placements.json     → 配件在枪上的画法，见"枪械与枪械配件"
 ```
 
 > ⚠️ **每个模组都需要 DLL，而且清单里要列出来。** 除了 `manifest.xml`，文件夹中还必须至少有一个 DLL（放在模组文件夹或其 `Assemblies/` 子文件夹中），其中有一个实现了 `IMod` 的类；每个要加载的 DLL 都必须写在清单的 `<Assemblies>` 下，没列出的 DLL 永远不会被加载。只有资源不构成模组：没有这样 DLL 的文件夹不会出现在"模组"菜单中，控制台会改为记录 `[你的模组名] Error: ...`。清单还需要 `<Capabilities>` 元素，见[能力声明与扫描器](#能力声明与扫描器)。
@@ -1167,10 +1176,11 @@ public void OnDisable()
 规则：
 
 - **在 `Init` 或 `OnEnable` 中注册。** 保持 ID 稳定且唯一（加上你的模组 ID 前缀）：本局存档会保存该 ID。以某个难度开始、而该模组之后被移除的存档会按普通难度进行。
-- **`configure` 编辑的是副本**，来自 `basedOn` 指定的难度（默认 `Difficulty.NORMAL`；`Difficulty.HARD` 则从困难开始）。`DifficultyRules` 的每个字段都在 `Difficulty.cs` 中有说明：加价、房租上涨、房租宽限、服务费倍率与首夜加价、鉴定和许可证价格、新顾客折扣、人情比例、安保压力步进、预警、满压力时的游戏结束、救济、提醒、提示。
+- **`configure` 编辑的是副本**，来自 `basedOn` 指定的难度（默认 `Difficulty.NORMAL`；`Difficulty.HARD` 则从困难开始）。`DifficultyRules` 的每个字段都在 `Difficulty.cs` 中有说明：加价、房租上涨、房租宽限、服务费倍率与首夜加价、鉴定和许可证价格、新顾客折扣、人情比例、安保压力步进、预警、满压力时的游戏结束、救济、提醒、提示，以及较新的几项（默认值为普通难度的值）：违禁品加价倍率、起始房租、房产价格开始上涨的天数、犯罪与证据倍率、两项贿赂倍率、街头贩子的折扣、人情获取倍率和服务费倍率。
 - **卡片。** 选择界面显示你的 `title`（28 像素大写）、其下的 `subtitle`、效果列表，以及（提供 `iconKey` 时）一张 164x164 的图片（没有时显示占位框）。
 - **效果列表是自动生成的。** 界面为每个与普通难度不同的规则组显示一行（"夜间服务费更高"、"交易不再获得 Wild 的人情"……）。`notes` 可为规则无法表达的效果添加行；这些效果请在 `ModHook.OnDifficultyApplied(id)` 中自行实现，它在一局开始和存档载入时触发。
 - `ModHelper.GetDifficultyId()`、`GetDifficultyRules()` 和 `IsDifficultyAtLeast(id)`（按顺序比较：`IsDifficultyAtLeast(Difficulty.HARD)` 在困难和挑战难度下都为 true）可得知本局的难度。跳过序章和无尽模式是独立的开关，不属于难度。
+- **自定义难度**（`Difficulty.CUSTOM`，“House Rules”，顺序 500）是玩家自己的一套规则：以某个标准难度的数值为基础，再写入其设置界面上的各项设置，并随本局存档保存。玩家的设置会与标准难度匹配：当每一项设置都不低于某个标准难度时，这局游戏视同其中最难的那个难度，标题显示为该难度的标题加 `+`（“Red Ink+”），`IsDifficultyAtLeast` 的结果与该难度相同，并且可以获得成就；与某个标准难度完全相同的设置会直接以该难度及其 ID 开始。不匹配任何标准难度的设置不参与高低比较（`IsDifficultyAtLeast` 只对 `Difficulty.CUSTOM` 返回 true），也不会获得成就。请根据 `GetDifficultyRules()` 中的数值而不是 ID 来缩放你自己的效果。`custom` 是原版 ID，模组不能用它注册难度。
 - `ModifyDifficulty` 作用于共享的定义，因此两个修改同一规则的模组会互相看到对方的值；最后运行的那个生效。
 
 ---
@@ -1319,6 +1329,161 @@ if (crownAccepted) ModHelper.TriggerEnding("my_mod_id", "my_mod_id.crowned");
 - **画面只有文字**：黑色背景上的标题和逐字打出的描述。两个文本提供函数都在结局触发时求值，所以 `() => ModHelper.GetLocalized(...)` 能跟随语言切换。本局总结的标题区会再次显示结局标题。
 - **`ModHook.OnGameOver(endingId)`** 对每个结局触发，原版或模组的都会，在画面显示之前。`ModHelper.IsGameOver()` 告诉你游戏结束画面或本局总结是否正在显示；`GetEndingIds()` 列出所有已注册的结局。
 - **存档不受影响。** 和所有原版结局一样，早晨的存档仍可载入；你的结局对下次载入意味着什么，由你的模组决定。
+
+---
+
+## 枪械与枪械配件
+
+游戏里的枪械是一个平台：它有一个配件窗口，里面有八个槽位（枪托、导轨、弹匣、下挂、枪管和三个特殊槽位），装进槽位的每个枪械配件都会改变枪械的属性，可以在枪械上画出一张精灵图，也可以给枪械的形状增加格子。你的模组可以添加枪械配件、枪械，或者两者都加，并决定每个配件在每把枪上的样子，包括你自己的枪和原版的枪。
+
+物品本身用代码构建，写在你的物品工厂里。配件在枪上怎么画、能不能装，则是数据：**摆放表**。你可以用游戏内的编辑器填写它，也可以用代码填写。
+
+### 枪械配件
+
+```csharp
+void RegisterItems(ModItemDirectory dir)
+{
+    dir.Add("my_mod_id.long_scope", () =>
+    {
+        GameItem item = ItemDirectory.CreateEmptyItem("my_mod_id.long_scope");
+        item.name = "Long Scope";
+        item.SetSpriteAndShapeFromMod("my_mod_id", "long_scope_item");   // Textures/Items/long_scope_item.png
+        item.unitValue = 90;
+
+        GunModHelper.InitGunModRail(item);                               // 它装进哪个槽位
+        GunModHelper.InitGunMod(item, accuracy: 35, ergonomics: -10);    // 枪械自身属性的百分比
+        GunModHelper.InitGunModBaseStats(item, accuracy: 10, ergonomics: -3); // 额外的固定点数
+
+        GunModHelper.UsePlacementTable(item, "my_mod_id.long_scope");    // 放在最后：由摆放表决定外观和兼容性
+        return item;
+    });
+}
+```
+
+- **槽位。** `InitGunModRail`、`InitGunModUnderRail`、`InitGunModBarrel(item, isSuppressor)`、`InitGunModMagazine`、`InitGunModStock`、`InitGunModSpecial`。一把枪每个槽位装一个配件，特殊配件可以装三个。
+- **属性。** 六项属性是火力、风格、可靠性、后坐力控制、人机工效和精准度。`InitGunMod` 的数值是枪械自身属性的百分比（25 表示 +25%），`InitGunModBaseStats` 的数值是固定点数。负值是惩罚。
+- **`GunModHelper.AllowOnlyWeapon(ids, item)`** 把配件限制在列出的枪械上，适合想把列表写在代码里的情况。要在 `UsePlacementTable` 之前调用。
+- **`GunModHelper.RegisterExclusiveGroup(group, ids...)`** 让同一组的配件不能装在同一把枪上。
+- **`UsePlacementTable` 放在最后。** 它包装的是物品当时已有的钩子；之后再赋值的钩子会把它替换掉。第二个参数是你注册该物品时用的 ID。
+
+### 枪械
+
+```csharp
+dir.Add("my_mod_id.carbine", () =>
+{
+    GameItem item = ItemDirectory.CreateEmptyItem("my_mod_id.carbine");
+    item.name = "Dockside Carbine";
+    item.SetSpriteAndShapeFromMod("my_mod_id", "carbine");
+    item.SetValue(260);
+
+    item.SetGameItemType(TypeHelper.WEAPON);
+    item.SetGameItemType(TypeHelper.FIREARM);
+    ContrabandHelper.InitContrabandItem(item, 2);                        // 违禁品等级，与原版枪械相同
+    AudioHelper.InitGun(item);
+
+    GunHelper.InitGun(item, firepower: 45, style: 40, reliability: 55, recoil: 30, ergonomics: 50, accuracy: 55,
+        caliber: GunHelper.CALIBER_10MM, repairbility: 50);
+    GunModHelper.SetupModSlots(item, AudioHelper.MOD_PISTOL_RELOAD);     // 配件窗口和它的八个槽位
+    GunHelper.SetEquipmentCondition(item, ItemFeatureList.EquipmentCondition.Good);
+    return item;
+});
+```
+
+`SetupModSlots` 给枪械加上与原版枪械相同的窗口和相同的槽位规则；在 `InitGun` 之后调用一次。不调用它的枪就是一把不能改装的成品枪，像左轮手枪那样（这时给 `InitGun` 传 `moddable: false`）。
+
+新枪一开始没有任何摆放数据：那些能装在所有枪上的原版配件（瞄准镜、消音器、激光瞄准器、特殊配件）可以装进它的槽位，但在有数据行指定位置之前什么也不画。用编辑器把它们摆好，或者让这把枪只接受列出的配件（见下文）。
+
+### 用编辑器摆放配件
+
+1. 把精灵图放进 `Textures/Items/`：每把枪和每个配件的物品精灵图，以及每个配件画在枪上的精灵图（原版的命名为 `*_view`）。一个网格格子是 16 x 16 像素。
+2. 把模组作为 `Mods/` 下的本地文件夹启用，启动游戏并载入存档，按 `F9`，打开 **Modding Panel**，再点击 **Gun Mod Editor**。
+3. **Write to**：选择你的模组。编辑器会在每次修改后一秒内写入 `Mods/<你的模组>/GunMods/placements.json`。
+4. 选择一把**枪**，再点击一个**配件**：它会被装到一把真实的枪上（显示在一个小窗口里），并在编辑器里放大重画。
+5. 在放大的画面上把精灵图拖到位。方向键每次移动一个像素（按住 Shift 为 16），`R` 旋转，`F` 翻转，`PageUp` 和 `PageDown` 改变图层。图层小于 0 时精灵图画在枪的下面，0 或更大时画在枪的上面。
+6. **Sprite** 是要画的精灵图：输入一个键，或者用 **Pick** 选择。`ModId:name` 是该模组 `Textures/Items` 里的文件，不带前缀的名字（例如 `rds_view2`）是原版配件图集里的精灵图。
+7. **Cells** 是配件给枪增加的那一块格子（枪托会让枪变长）。W 和 H 是它的大小，X 和 Y 是它相对枪左上角格子的位置（以格子为单位）；X 可以是负数。勾选 **Drag the cells** 后可以在画面上拖动它。
+8. **Fits** 和 **Does not fit** 写入这一对的兼容性。**Copy the placement from another gun** 是给新枪起步最快的办法。**Matrix** 列出每把枪对每个配件的情况。
+
+画面旁边那把真实的枪就是游戏实际画出来的样子：它看起来对了，就是对了。
+
+### 摆放文件
+
+```json
+{
+  "guns": [
+    { "gun": "my_mod_id.carbine", "listedOnly": true }
+  ],
+  "placements": [
+    { "gun": "my_mod_id.carbine", "mod": "rds", "sprite": "rds_view2", "x": 40, "y": 6 },
+    { "gun": "my_mod_id.carbine", "mod": "my_mod_id.long_scope", "sprite": "long_scope_view", "spriteMod": "my_mod_id", "x": 34, "y": 9 },
+    { "gun": "my_mod_id.carbine", "mod": "stock", "sprite": "stock_view", "x": -40, "y": -3, "layer": -1, "cellsW": 2, "cellsH": 2, "cellsX": -2, "cellsY": 0 },
+    { "gun": "smg", "mod": "my_mod_id.long_scope", "sprite": "long_scope_view", "spriteMod": "my_mod_id", "x": 30, "y": 8 },
+    { "gun": "shotgun", "mod": "my_mod_id.long_scope", "blocked": true }
+  ]
+}
+```
+
+| 字段 | 含义 |
+|---|---|
+| `gun`、`mod` | 两个物品 ID。可以是任何枪和任何配件：你的、游戏自带的、其他模组的。 |
+| `blocked` | `true`：该配件不能装在这把枪上。 |
+| `sprite` | 画在枪上的精灵图。省略：配件可以装，但什么也不画。 |
+| `spriteMod` | 精灵图所在 `Textures/Items` 的模组。省略：原版配件图集里的精灵图（或 `atlas` 指定的另一个原版图集）。 |
+| `x`、`y` | 相对枪械精灵图左上角的像素。y 向上为正：低于枪的上边缘为负。 |
+| `orientation`、`flip` | 旋转四分之一圈的次数（0 到 3）和镜像。 |
+| `layer` | 小于 0 画在枪的下面，0 或更大画在枪的上面。一把枪上的所有配件按它排序。 |
+| `cellsW`、`cellsH`、`cellsX`、`cellsY` | 给枪增加的格子。 |
+
+`GunMods/` 下的每个 `*.json` 都会在游戏启动时按字母顺序读取。两个模组给同一对写了数据行时，模组顺序靠后的那个生效。
+
+### 用代码写摆放数据
+
+```csharp
+public void OnEnable()
+{
+    ModHelper.AddGunModPlacement("my_mod_id", "smg", "my_mod_id.long_scope", "my_mod_id:long_scope_view", x: 30, y: 8);
+    ModHelper.AddGunModPlacement("my_mod_id", "my_mod_id.carbine", "stock", "stock_view", x: -40, y: -3, layer: -1,
+        footprintWidth: 2, footprintHeight: 2, footprintX: -2, footprintY: 0);
+    ModHelper.SetGunModCompatibility("my_mod_id", "shotgun", "my_mod_id.long_scope", fits: false);
+    ModHelper.SetGunListedModsOnly("my_mod_id", "my_mod_id.carbine");
+}
+
+public void OnDisable()
+{
+    ModHelper.RemoveGunModPlacements("my_mod_id");
+}
+```
+
+你用代码写的数据行排在你的文件之后生效，所以同一对以代码为准。
+
+### 哪些配件能装在哪把枪上
+
+对于一把枪和一个配件，按以下顺序判断：
+
+1. 带 `blocked: true` 的数据行会拒绝它。不带的数据行会让它可以装，即使配件的 `AllowOnlyWeapon` 列表说不行（仅限读取摆放表的配件：所有原版配件，以及调用过 `UsePlacementTable` 的你的配件）。
+2. 没有数据行，而这把枪标记了 `listedOnly`：拒绝。
+3. 其他没有数据行的情况：由配件自己的规则决定（`AllowOnlyWeapon`，或不限制），然后是槽位（每个槽位一个配件、互斥组）。
+
+对于你自己的枪，`listedOnly` 是最省心的选择：只有你摆放过的配件才能装上去。
+
+### 枪械订单与螺丝刀
+
+```csharp
+ModHelper.AddGunOrderGun("my_mod_id", "my_mod_id.carbine", GunOrderData.TIER_MID, serviceWeight: 40);
+GunHelper.DisassemblyYields["my_mod_id.carbine"] = new[] { ("gun_part", 3), ("scrap_metal", 1) };
+```
+
+- `AddGunOrderGun` 把枪放进一个许可证档位（`TIER_BASIC` 1、`TIER_MID` 2、`TIER_HIGH` 3）：拥有一把就算拥有该档位的枪；`serviceWeight` 大于 0 时，该档位的服务订单顾客可能带一把来让你改装（原版枪械的权重在 30 到 70 之间）。普通的定制枪械订单可以用任何满足要求的枪完成，包括你的枪，无需注册。
+- `GunHelper.DisassemblyYields` 是螺丝刀拆解后返还的东西。要让它低于玩家获得这把枪的成本，否则拆解会凭空产生价值。
+- 自带弹药的配件要把它的口径加进 `GunHelper.ModCalibers`。
+
+### 注意事项
+
+- **手写的钩子仍然有效。** 自己设置 `parentItemSpriteModifierForItemFunc` 和 `parentItemShapeModifierForItemFunc` 的配件，或者对 `GunModDirectory.Set...Mod` 方法打的补丁，行为与以前相同。调用 `UsePlacementTable` 之后，有数据行的那一对以数据行为准，其他枪仍由你的钩子回答。
+- **在自己的钩子里使用图层。** `new ItemSpriteModifier(sprite, position).WithLayer(-1)` 会把精灵图画在父物品的下面。
+- **格子与存档。** 玩家用过某一对之后再改它的格子，可能让他们存档里已装配件的枪与旁边的物品重叠。被禁止的一对只是从此不能再装：已经带着该配件的枪会保留它。
+- **游戏运行中新增的数据行**只对之后创建的物品生效。请在 `Init` 或 `OnEnable` 里注册摆放数据，不要更晚。
+- **不支持：**新的槽位类型，以及不写代码声明的枪械或配件。
 
 ---
 
@@ -1472,8 +1637,8 @@ public class MyMod : IMod
 - 指向浏览器配置、Steam 登录文件、Discord 数据或加密货币钱包的字符串常量；
 - 1024 个或更多 base64 字符组成的字符串常量（隐藏的载荷）；
 - 传入字面 `null` id 的 `Harmony.UnpatchAll()`，或 id 为 `"*"` 的任何 `Unpatch*` 调用（它们会移除所有模组的补丁，包括游戏自己的修复）。注意 `harmony.Unpatch(original, HarmonyPatchType.All)` 默认使用 `"*"`：请传入你自己的 id，即 `harmony.Unpatch(original, HarmonyPatchType.All, harmony.Id)`。以 `dse.` 开头的 id（游戏自己的补丁）同样会被拒绝；
-- 针对游戏模组加载器或信任代码的 Harmony 补丁或反射：`ModLoader`、`ModTrust`、`ModTrustRecord`、`ModFingerprint`、`ModTrustList`、`ModScanner`、`ModCapability`、`ModSecurityDebug`、`ModSteamRules`、`ModSteamGuard`、`ModSteamAuth`、`ModWorkshop`、`SteamManager`、`PaperBookRegistry`、`ModReflect`、`ModWindowControl`，或针对 Steamworks 类型 `SteamUGC`、`SteamRemoteStorage`、`SteamUser`、`SteamFriends`、`SteamMatchmaking`、`SteamAPI`、`SteamClient`、`SteamGameServer*` 及其背后的绑定；
-- 对保存玩家批准记录和模组顺序的键（`modTrust`、`modTrustMac`、`modOrder`、`workshopOwners`、免责声明的键）进行的 `ES3` 写入；读取它们没有问题；
+- 针对游戏模组加载器或信任代码的 Harmony 补丁或反射：`ModLoader`、`ModTrust`、`ModTrustRecord`、`ModFingerprint`、`ModTrustList`、`ModScanner`、`ModCapability`、`ModSecurityDebug`、`ModSteamRules`、`ModSteamGuard`、`ModSteamAuth`、`ModWorkshop`、`SteamManager`、`PaperBookRegistry`、`ModReflect`、`ModWindowControl`、`GunModPlacements`，或针对 Steamworks 类型 `SteamUGC`、`SteamRemoteStorage`、`SteamUser`、`SteamFriends`、`SteamMatchmaking`、`SteamAPI`、`SteamClient`、`SteamGameServer*` 及其背后的绑定；
+- 对保存玩家批准记录和模组顺序的键（`modTrustStore`、`modTrust`、`modTrustMac`、`modOrder`、`workshopOwners`、免责声明的键）进行的 `ES3` 写入；读取它们没有问题；
 - 调用信任层自己的写入方法：`ModLoader.SetModEnabled`、`ReorderMods`、`ForgetMod`、`ApproveAndEnable`、`SetDeveloperMode`，`ModTrust.Approve`、`Refresh`、`Revoke`、`MarkStopped`、`SetDeveloperMode`、`StoreFolderHash`，`ModTrustList.LoadUnsigned`、`TryFetchBlocking`，`ModWorkshop.Unsubscribe`。这些属于玩家的点击和游戏本身；运行时只要调用栈上有模组，游戏同样会拒绝它们。读取加载器（`ModLoader.Mods`、`IsModEnabled`、`ModTrust.Get`、`ModTrustList.Check`）是免费的，而且 `ModLoader.Mods` 是一份副本：增删其中的条目不会改变任何东西；
 - 2026 年 12 月 10 日的更新之后，所有 `reflection-external`、`native`、`dynamic-code` 和 `threads` 发现：扫描器看不透、或停不下来的能力不再是玩家可以批准的东西。其中包括在数据中指名代码并运行它：COM 激活（`Type.GetTypeFromProgID`、`GetTypeFromCLSID`、`Marshal.GetActiveObject`、`BindToMoniker`：一个 `WScript.Shell` 就能启动程序，而你的代码里从头到尾不出现 `Process`，算作 `reflection-external`），以及把 Newtonsoft 的 `TypeNameHandling` 设为 `None` 以外的值，无论是在设置中还是在 `[JsonProperty]` / `[JsonObject]` 特性中（反序列化器会实例化 JSON 指名的任何类型，算作 `dynamic-code`）。在那个日期之前它们只是警告；
 - 从游戏中发布或修改 Steam 创意工坊物品或 Steam 云文件：`SteamUGC` 中所有创建、更新、删除、订阅、下载或取消订阅物品的方法（`CreateItem`、`StartItemUpdate`、`SetItem*`、`SubmitItemUpdate` 等），以及所有 `SteamRemoteStorage` 写入。模组由作者用 steamcmd 发布，绝不由游戏通过玩家的账户发布；
@@ -1576,7 +1741,7 @@ ModHelper.CancelSteamAuthTicket();
 - 如果 `Mods/` 中的本地文件夹与某个已订阅物品有相同的 `<ID>`，将使用本地副本并忽略创意工坊副本。第一次用本地副本启动时，它会显示为"未加载：自你批准后已更改（它现在来自与已批准副本不同的地方）"：点一次**审核并启用**，之后它的**开发者模式**按钮才会出现。这就是你在不取消订阅的情况下测试自己模组新版本的方式。"模组"菜单会在该本地模组上注明这一点，它的 Steam 按钮和"取消订阅"作用于该创意工坊物品（取消订阅后本地副本保留）。
 - 第一次打开"模组"菜单时，游戏会提醒玩家模组可能包含代码。请记住这一点：一个行为不端的模组会损害所有模组作者的声誉。
 
-创意工坊仅在正式版游戏上可用，试玩版和 playtest 版本没有。
+创意工坊在正式版游戏上可用。
 
 ### 用 steamcmd 发布
 

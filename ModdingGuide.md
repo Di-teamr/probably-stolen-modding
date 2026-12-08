@@ -54,6 +54,15 @@ This guide covers advanced topics for mod development and assumes you have alrea
   - [Afterhour Locations](#afterhour-locations)
   - [Appraisal Items](#appraisal-items)
   - [Game Endings](#game-endings)
+  - [Guns and Gun Mods](#guns-and-gun-mods)
+    - [A gun mod](#a-gun-mod)
+    - [A gun](#a-gun)
+    - [Placing gun mods with the editor](#placing-gun-mods-with-the-editor)
+    - [The placement file](#the-placement-file)
+    - [Placements from code](#placements-from-code)
+    - [Which mods fit which gun](#which-mods-fit-which-gun)
+    - [Gun orders and the screwdriver](#gun-orders-and-the-screwdriver)
+    - [Things to know](#things-to-know)
   - [Window and Monitors](#window-and-monitors)
   - [Mod Configuration](#mod-configuration)
   - [Game Versions](#game-versions)
@@ -141,8 +150,6 @@ Delete the file to play normally again. Nothing else changes: your saves, your m
 
 At launch the log gets a `[DevTools]` line: "Developer tools enabled" when the file was found, or "Developer tools disabled" with the full path the game looked at. If F8 does nothing, the console is off, so read that line in `Player.log` (`%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\Player.log`) and compare the path with where you put the file.
 
-The demo and playtest builds don't contain the tools at all, so `dev.txt` has no effect there. Develop against the full game.
-
 ### Debug Console (F8)
 
 Press `F8` to open or close the console. It shows all log output: messages from `ModLog` and `Debug.Log`, warnings, and errors with their stack traces. Your mod's own lines and the mod loader's lines always show. The game's own info lines are hidden unless you turn on **F9 > Command > Toggle Verbose Log**; warnings and errors always show. When a mod from the `Mods/` folder fails to load, the console opens on its own at launch.
@@ -170,7 +177,7 @@ Run `man <command>` for the exact parameters of any of them. The engine-level co
 Press `F9` during a run (it does nothing on the main menu). The main panel has four columns, **Store**, **Command**, **Spawn** and **Special**, with a search bar above them that filters every button by name. Useful ones while testing a mod:
 
 - **Command > Toggle Verbose Log** shows the game's own info lines in the F8 console.
-- **Special > Modding Panel** opens a separate window with the modding tools: the paper editor, **Reload Mod Books**, the paper sprite picker and the asset viewers (see [Paper Books](#paper-books)).
+- **Special > Modding Panel** opens a separate window with the modding tools: the paper editor, **Reload Mod Books**, the paper sprite picker, the asset viewers (see [Paper Books](#paper-books)) and the **Gun Mod Editor** (see [Guns and Gun Mods](#guns-and-gun-mods)).
 
 Many buttons change the current save for good (money, reputation, unlocks, spawned items). Test on a save you don't mind breaking.
 
@@ -199,7 +206,6 @@ public void OnDisable()
 - `AddDebugFunction(modId, category, name, action, tall = false)`: `category` is one of `ModHelper.DEBUG_CATEGORY_STORE / COMMAND / SPAWN / SPECIAL / MODDING / MARKETING` (anything else lands in Special with a warning). The first four are columns of the main F9 panel; `MODDING` is a separate window, opened from the main panel's Special column ("Modding Panel"). `MARKETING` is kept for compatibility and lands in Special: the Marketing Panel is a developer-only window. Keep `name` to three or four words; longer names shrink to fit the button.
 - `RemoveDebugFunctions(modId)` drops every button your mod registered and returns how many.
 - Exceptions thrown by your action are caught and logged to the F8 console, so a broken button never takes the menu down with it.
-- The F9 menu does not exist in limited builds, where both calls are no-ops.
 
 **A panel of your own.** A mod with more buttons than a shared column should hold can register its own window, like the Modding Panel: one column per category, opened from a button the main panel gets for it.
 
@@ -253,6 +259,7 @@ Player saves are permanent and belong to the player. As a mod author, you are re
 - **Loot table edits**: put your items into the game's drop tables, change or remove existing drops, or add whole new tables, from code or from a JSON file ([Loot Tables](#loot-tables))
 - **Custom UI**: build your own windows and panels (settings, inspectors, counters) from code, using the game's widgets ([Custom UI](#custom-ui))
 - **Paper books**: guides, cards and sheets in the game's paper look, laid out with the in-game editor and saved as JSON, with an item that opens them ([Paper Books](#paper-books))
+- **Guns and gun mods**: new guns and gun mods, and how every gun mod is drawn on every gun (sprite, position, layer, added cells, compatibility), placed with the in-game editor and saved as JSON ([Guns and Gun Mods](#guns-and-gun-mods))
 - **Machine windows**, **game options**, **Wild's Network upgrades**, **starting scenarios and perks**, **difficulties**, **afterhour locations and events**, **appraisal items**, **game endings**, **window and monitor control**: each has its own section below
 - **Debug buttons and panels**: your own buttons on the F9 dev menu, or a whole panel of your own ([Dev Tools](#adding-your-own-debug-buttons))
 - **Mod configuration and mod data**: typed settings with a generated panel, a per-run key/value store, and files in your own folders ([Mod Configuration](#mod-configuration), [Saving Mod Data](#saving-mod-data))
@@ -294,8 +301,10 @@ Mods/
     │   └── fr.csv              → strings for the "fr" locale
     ├── LootTables/
     │   └── drops.json          → loot table edits, see Loot Tables
-    └── Books/
-        └── fuel_guide.json     → a paper book, see Paper Books
+    ├── Books/
+    │   └── fuel_guide.json     → a paper book, see Paper Books
+    └── GunMods/
+        └── placements.json     → how gun mods are drawn on guns, see Guns and Gun Mods
 ```
 
 > ⚠️ **Every mod needs a DLL, and the manifest lists it.** Besides `manifest.xml`, the folder must contain at least one DLL (in the mod folder or an `Assemblies/` subfolder) with a class implementing `IMod`, and every DLL to load must appear under `<Assemblies>` in the manifest; DLLs that are not listed are never loaded. Assets alone do not make a mod: a folder without such a DLL is not listed in the Mods menu, and the console logs `[Your Mod Name] Error: ...` instead. The manifest also needs a `<Capabilities>` element, see [Capabilities and the Scanner](#capabilities-and-the-scanner).
@@ -1168,10 +1177,11 @@ public void OnDisable()
 Rules:
 
 - **Register in `Init` or `OnEnable`.** Keep ids stable and unique (prefix them with your mod id): the run saves the id. A save started with a difficulty whose mod is gone plays as normal.
-- **`configure` edits a copy** of the difficulty named by `basedOn` (`Difficulty.NORMAL` by default; `Difficulty.HARD` to start from hard). Every field of `DifficultyRules` is documented in `Difficulty.cs`: markup, rent increase, rent grace, service fee multipliers and first-night bumps, appraisal and permit prices, new customer discount, favor rates, security presence steps, the warning, the game over at full presence, the bailout, the reminders, the hints.
+- **`configure` edits a copy** of the difficulty named by `basedOn` (`Difficulty.NORMAL` by default; `Difficulty.HARD` to start from hard). Every field of `DifficultyRules` is documented in `Difficulty.cs`: markup, rent increase, rent grace, service fee multipliers and first-night bumps, appraisal and permit prices, new customer discount, favor rates, security presence steps, the warning, the game over at full presence, the bailout, the reminders, the hints, and (newer, with Normal's value as their default) the contraband markup multiplier, the starting rent, the day the property price starts rising, the crime and evidence multipliers, the two bribe multipliers, the street dealer's discount, the favor gain multiplier and the service fee multiplier.
 - **The plate.** The selection screen shows your `title` (28 px caps), the `subtitle` under it, the effect list and, with `iconKey`, a 164x164 image (a placeholder box without one).
 - **The effect list is generated.** The screen lists one line per rule group that differs from Normal ("Higher nightly service fees", "No Wild's favor from trades"...). `notes` adds lines for effects the rules do not express; implement those yourself from `ModHook.OnDifficultyApplied(id)`, which fires when a run starts and when a save loads.
 - `ModHelper.GetDifficultyId()`, `GetDifficultyRules()` and `IsDifficultyAtLeast(id)` (by order: `IsDifficultyAtLeast(Difficulty.HARD)` is true on hard and challenge) tell what the current run plays on. Skip intro and endless mode are separate toggles, not difficulties.
+- **The Custom difficulty** (`Difficulty.CUSTOM`, "House Rules", order 500) is the player's own rule set: the values of one standard difficulty with the settings of its screen written over them, saved with the run. The setup is matched with the standard difficulties: when every setting is at least as hard as one of them, the run counts as the hardest such difficulty, shows its title with a `+` ("Red Ink+"), answers `IsDifficultyAtLeast` as that difficulty would and earns achievements; a setup identical to a standard difficulty starts as that difficulty under its own id. A setup that matches none is off the ladder (`IsDifficultyAtLeast` is true for `Difficulty.CUSTOM` only) and earns no achievements. Scale your own effects from the numbers of `GetDifficultyRules()` rather than from ids. `custom` is a vanilla id, so a mod cannot register a difficulty with that id.
 - `ModifyDifficulty` works on the shared definition, so two mods changing the same rule see each other's value; the last one to run wins.
 
 ---
@@ -1320,6 +1330,161 @@ Rules:
 - **The screen is text only**: a title and a typed-out description on a black backdrop. Both providers are resolved when the ending triggers, so `() => ModHelper.GetLocalized(...)` follows the locale. The run summary's header shows the title again.
 - **`ModHook.OnGameOver(endingId)`** fires for every ending, vanilla or mod, right before the screen shows. `ModHelper.IsGameOver()` tells whether the game over screen or the run summary is open; `GetEndingIds()` lists every registered ending.
 - **The save is not touched.** As with every vanilla ending, the morning's save stays loadable; what your ending means for the next load is up to your mod.
+
+---
+
+## Guns and Gun Mods
+
+A gun in this game is a platform: it has a mod window with eight slots (stock, rail, magazine, underbarrel, barrel and three special slots), and each gun mod fitted in a slot changes the gun's stats, can draw a sprite on the gun and can add cells to the gun's shape. Your mod can add gun mods, guns, or both, and decide how every gun mod looks on every gun, yours and the vanilla ones.
+
+The items are built in code, in your item factories. How a gun mod is drawn on a gun, and whether it fits, is data: the **placement table**. You fill it with an in-game editor, or from code.
+
+### A gun mod
+
+```csharp
+void RegisterItems(ModItemDirectory dir)
+{
+    dir.Add("my_mod_id.long_scope", () =>
+    {
+        GameItem item = ItemDirectory.CreateEmptyItem("my_mod_id.long_scope");
+        item.name = "Long Scope";
+        item.SetSpriteAndShapeFromMod("my_mod_id", "long_scope_item");   // Textures/Items/long_scope_item.png
+        item.unitValue = 90;
+
+        GunModHelper.InitGunModRail(item);                               // the slot it goes in
+        GunModHelper.InitGunMod(item, accuracy: 35, ergonomics: -10);    // percent of the gun's own stat
+        GunModHelper.InitGunModBaseStats(item, accuracy: 10, ergonomics: -3); // flat points on top
+
+        GunModHelper.UsePlacementTable(item, "my_mod_id.long_scope");    // last: the table decides the look and the fit
+        return item;
+    });
+}
+```
+
+- **Slot.** `InitGunModRail`, `InitGunModUnderRail`, `InitGunModBarrel(item, isSuppressor)`, `InitGunModMagazine`, `InitGunModStock`, `InitGunModSpecial`. A gun takes one mod per slot, and three special mods.
+- **Stats.** The six stats are firepower, style, reliability, recoil, ergonomics and accuracy. `InitGunMod` values are percentages of the gun's own stat (25 is +25%), `InitGunModBaseStats` values are flat points. Negative values are penalties.
+- **`GunModHelper.AllowOnlyWeapon(ids, item)`** restricts the mod to the guns listed, when you would rather write the list in code. Call it before `UsePlacementTable`.
+- **`GunModHelper.RegisterExclusiveGroup(group, ids...)`** keeps the mods of a group off the same gun.
+- **`UsePlacementTable` goes last.** It wraps the hooks the item has at that moment; a hook you assign afterwards replaces it. The second argument is the id you register the item under.
+
+### A gun
+
+```csharp
+dir.Add("my_mod_id.carbine", () =>
+{
+    GameItem item = ItemDirectory.CreateEmptyItem("my_mod_id.carbine");
+    item.name = "Dockside Carbine";
+    item.SetSpriteAndShapeFromMod("my_mod_id", "carbine");
+    item.SetValue(260);
+
+    item.SetGameItemType(TypeHelper.WEAPON);
+    item.SetGameItemType(TypeHelper.FIREARM);
+    ContrabandHelper.InitContrabandItem(item, 2);                        // contraband level, like the vanilla guns
+    AudioHelper.InitGun(item);
+
+    GunHelper.InitGun(item, firepower: 45, style: 40, reliability: 55, recoil: 30, ergonomics: 50, accuracy: 55,
+        caliber: GunHelper.CALIBER_10MM, repairbility: 50);
+    GunModHelper.SetupModSlots(item, AudioHelper.MOD_PISTOL_RELOAD);     // the mod window and its eight slots
+    GunHelper.SetEquipmentCondition(item, ItemFeatureList.EquipmentCondition.Good);
+    return item;
+});
+```
+
+`SetupModSlots` gives the gun the same window and the same slot rules as the vanilla guns; call it once, after `InitGun`. A gun without it is a finished gun that takes no mods, like the revolver (pass `moddable: false` to `InitGun` then).
+
+A new gun starts with no placements: the vanilla gun mods that fit every gun (sights, suppressors, lasers, the special mods) go into its slots and draw nothing until a row says where. Place them with the editor, or make the gun take listed mods only (below).
+
+### Placing gun mods with the editor
+
+1. Put your sprites in `Textures/Items/`: the item sprite of each gun and gun mod, and for each gun mod the sprite drawn on a gun (the vanilla ones are named `*_view`). A grid cell is 16 by 16 pixels.
+2. Start the game with your mod active as a local folder under `Mods/`, load a save, press `F9`, **Modding Panel**, then **Gun Mod Editor**.
+3. **Write to**: pick your mod. The editor writes `Mods/<yourMod>/GunMods/placements.json`, a second after each change.
+4. Pick a **gun**, then click a **gun mod**: it is fitted on a real gun, shown in a small window, and drawn again zoomed in the editor.
+5. On the zoomed picture, drag the sprite into place. Arrows move it by one pixel (Shift: 16), `R` turns it, `F` flips it, `PageUp` and `PageDown` change its layer. A layer below 0 draws the sprite under the gun, 0 or more over it.
+6. **Sprite** names what is drawn: type a key or use **Pick**. `ModId:name` is a file of that mod's `Textures/Items`, a bare name such as `rds_view2` a sprite of the vanilla gun mod atlas.
+7. **Cells** is the block of grid cells the mod adds to the gun (a stock makes the gun longer). W and H are its size, X and Y its position in cells from the gun's top-left cell; X can be negative. Tick **Drag the cells** to move it on the picture.
+8. **Fits** and **Does not fit** write the compatibility of the pair. **Copy the placement from another gun** is the quickest start for a new gun. **Matrix** shows every gun against every gun mod.
+
+The real gun next to the picture is what the game draws: when it looks right there, it is right.
+
+### The placement file
+
+```json
+{
+  "guns": [
+    { "gun": "my_mod_id.carbine", "listedOnly": true }
+  ],
+  "placements": [
+    { "gun": "my_mod_id.carbine", "mod": "rds", "sprite": "rds_view2", "x": 40, "y": 6 },
+    { "gun": "my_mod_id.carbine", "mod": "my_mod_id.long_scope", "sprite": "long_scope_view", "spriteMod": "my_mod_id", "x": 34, "y": 9 },
+    { "gun": "my_mod_id.carbine", "mod": "stock", "sprite": "stock_view", "x": -40, "y": -3, "layer": -1, "cellsW": 2, "cellsH": 2, "cellsX": -2, "cellsY": 0 },
+    { "gun": "smg", "mod": "my_mod_id.long_scope", "sprite": "long_scope_view", "spriteMod": "my_mod_id", "x": 30, "y": 8 },
+    { "gun": "shotgun", "mod": "my_mod_id.long_scope", "blocked": true }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `gun`, `mod` | The two item ids. Any gun and any gun mod: yours, the game's, another mod's. |
+| `blocked` | `true`: the mod does not fit this gun. |
+| `sprite` | The sprite drawn on the gun. Left out: the mod fits and nothing is drawn. |
+| `spriteMod` | The mod whose `Textures/Items` file it is. Left out: a sprite of the vanilla gun mod atlas (or of `atlas`, another vanilla atlas). |
+| `x`, `y` | Pixels from the top-left corner of the gun sprite. y grows upward: below the gun's top edge is negative. |
+| `orientation`, `flip` | Quarter turns (0 to 3) and mirroring. |
+| `layer` | Below 0 under the gun, 0 or more over it. All the mods on a gun are ordered by it. |
+| `cellsW`, `cellsH`, `cellsX`, `cellsY` | The cells added to the gun. |
+
+Every `*.json` in `GunMods/` is read when the game starts, in alphabetical order. When two mods give a row for the same pair, the one later in the mod order wins.
+
+### Placements from code
+
+```csharp
+public void OnEnable()
+{
+    ModHelper.AddGunModPlacement("my_mod_id", "smg", "my_mod_id.long_scope", "my_mod_id:long_scope_view", x: 30, y: 8);
+    ModHelper.AddGunModPlacement("my_mod_id", "my_mod_id.carbine", "stock", "stock_view", x: -40, y: -3, layer: -1,
+        footprintWidth: 2, footprintHeight: 2, footprintX: -2, footprintY: 0);
+    ModHelper.SetGunModCompatibility("my_mod_id", "shotgun", "my_mod_id.long_scope", fits: false);
+    ModHelper.SetGunListedModsOnly("my_mod_id", "my_mod_id.carbine");
+}
+
+public void OnDisable()
+{
+    ModHelper.RemoveGunModPlacements("my_mod_id");
+}
+```
+
+Your rows from code apply after the rows of your files, so for the same pair the code wins.
+
+### Which mods fit which gun
+
+For a gun and a gun mod, in this order:
+
+1. A row with `blocked: true` refuses it. A row without it lets it fit, also where the mod's `AllowOnlyWeapon` list says no (for a gun mod that reads the table: every vanilla one, and yours after `UsePlacementTable`).
+2. No row, and the gun is marked `listedOnly`: refused.
+3. No row otherwise: the mod's own rule decides (`AllowOnlyWeapon`, or free), then the slot (one mod per slot, the exclusive groups).
+
+`listedOnly` is the tidy choice for a gun of yours: only the mods you placed go on it.
+
+### Gun orders and the screwdriver
+
+```csharp
+ModHelper.AddGunOrderGun("my_mod_id", "my_mod_id.carbine", GunOrderData.TIER_MID, serviceWeight: 40);
+GunHelper.DisassemblyYields["my_mod_id.carbine"] = new[] { ("gun_part", 3), ("scrap_metal", 1) };
+```
+
+- `AddGunOrderGun` puts the gun in a permit tier (`TIER_BASIC` 1, `TIER_MID` 2, `TIER_HIGH` 3): owning one counts as having a gun of that tier, and with a `serviceWeight` above 0 a service order customer of the tier may bring one to be worked on (the vanilla guns weigh 30 to 70). A normal gun order is filled by any gun that meets its lines, yours included, with no registration.
+- `GunHelper.DisassemblyYields` is what the screwdriver gives back. Keep it under what the gun costs the player, or taking it apart creates value.
+- A gun mod that fires its own ammunition adds its caliber to `GunHelper.ModCalibers`.
+
+### Things to know
+
+- **Hooks you wrote by hand still work.** A gun mod that sets `parentItemSpriteModifierForItemFunc` and `parentItemShapeModifierForItemFunc` itself, or a patch on a `GunModDirectory.Set...Mod` method, behaves as before. With `UsePlacementTable`, a row wins over your hook for its pair and your hook answers for every other gun.
+- **Layers in your own hook.** `new ItemSpriteModifier(sprite, position).WithLayer(-1)` draws a sprite under the parent item.
+- **Cells and saves.** Changing the cells of a pair after players have used it can make a fitted gun overlap its neighbours in their saves. A blocked pair is only refused from then on: a gun that already carries the mod keeps it.
+- **Rows added while the game runs** reach the items created afterwards. Register placements in `Init` or `OnEnable`, not later.
+- **Not supported:** new slot kinds, and guns or gun mods declared without code.
 
 ---
 
@@ -1473,8 +1638,8 @@ Some patterns refuse the activation whatever the manifest says, because no legit
 - string constants pointing at browser profiles, Steam login files, Discord data or crypto wallets;
 - a string constant of 1024 or more base64 characters (a hidden payload);
 - `Harmony.UnpatchAll()` with a literal `null` id, or any `Unpatch*` call with the id `"*"` (they remove every mod's patches, the game's own fixes included). Note that `harmony.Unpatch(original, HarmonyPatchType.All)` uses `"*"` by default: pass your own id, `harmony.Unpatch(original, HarmonyPatchType.All, harmony.Id)`. An id starting with `dse.` (the game's own patches) is refused as well;
-- Harmony patches or reflection aimed at the game's mod loader or trust code: `ModLoader`, `ModTrust`, `ModTrustRecord`, `ModFingerprint`, `ModTrustList`, `ModScanner`, `ModCapability`, `ModSecurityDebug`, `ModSteamRules`, `ModSteamGuard`, `ModSteamAuth`, `ModWorkshop`, `SteamManager`, `PaperBookRegistry`, `ModReflect`, `ModWindowControl`, or at the Steamworks types `SteamUGC`, `SteamRemoteStorage`, `SteamUser`, `SteamFriends`, `SteamMatchmaking`, `SteamAPI`, `SteamClient`, `SteamGameServer*` and the bindings behind them;
-- `ES3` writes on the keys that hold the player's approvals and mod order (`modTrust`, `modTrustMac`, `modOrder`, `workshopOwners`, the disclaimer key); reading them is fine;
+- Harmony patches or reflection aimed at the game's mod loader or trust code: `ModLoader`, `ModTrust`, `ModTrustRecord`, `ModFingerprint`, `ModTrustList`, `ModScanner`, `ModCapability`, `ModSecurityDebug`, `ModSteamRules`, `ModSteamGuard`, `ModSteamAuth`, `ModWorkshop`, `SteamManager`, `PaperBookRegistry`, `ModReflect`, `ModWindowControl`, `GunModPlacements`, or at the Steamworks types `SteamUGC`, `SteamRemoteStorage`, `SteamUser`, `SteamFriends`, `SteamMatchmaking`, `SteamAPI`, `SteamClient`, `SteamGameServer*` and the bindings behind them;
+- `ES3` writes on the keys that hold the player's approvals and mod order (`modTrustStore`, `modTrust`, `modTrustMac`, `modOrder`, `workshopOwners`, the disclaimer key); reading them is fine;
 - calling the trust layer's own writes: `ModLoader.SetModEnabled`, `ReorderMods`, `ForgetMod`, `ApproveAndEnable`, `SetDeveloperMode`, `ModTrust.Approve`, `Refresh`, `Revoke`, `MarkStopped`, `SetDeveloperMode`, `StoreFolderHash`, `ModTrustList.LoadUnsigned`, `TryFetchBlocking`, `ModWorkshop.Unsubscribe`. Those belong to the player's clicks and the game; the game also refuses them at run time when a mod is on the call stack. Reading the loader (`ModLoader.Mods`, `IsModEnabled`, `ModTrust.Get`, `ModTrustList.Check`) is free, and `ModLoader.Mods` is a copy: adding or removing entries changes nothing;
 - from the December 10, 2026 update on, every `reflection-external`, `native`, `dynamic-code` and `threads` finding: the capabilities the scanner cannot see through, or cannot stop, stop being something a player can approve. That includes naming code in data and running it: COM activation (`Type.GetTypeFromProgID`, `GetTypeFromCLSID`, `Marshal.GetActiveObject`, `BindToMoniker`: a `WScript.Shell` starts programs without `Process` ever appearing in your code, counted as `reflection-external`) and Newtonsoft's `TypeNameHandling` set to anything but `None`, in settings or in a `[JsonProperty]` / `[JsonObject]` attribute (the deserialiser then instantiates whatever type the JSON names, counted as `dynamic-code`). Until that date they are warnings;
 - publishing or changing Steam Workshop items or Steam Cloud files from the game: every `SteamUGC` method that creates, updates, deletes, subscribes, downloads or unsubscribes an item (`CreateItem`, `StartItemUpdate`, `SetItem*`, `SubmitItemUpdate`, ...), and every `SteamRemoteStorage` write. Mods are published by their authors with steamcmd, never by the game on a player's account;
@@ -1577,7 +1742,7 @@ What players see:
 - If a local folder in `Mods/` has the same `<ID>` as a subscribed item, the local copy is used and the Workshop copy is ignored. That is how you test a new version of your own mod without unsubscribing. The first start with the local copy shows it as "Not loaded: changed since you approved it (it now comes from a different place than the approved copy)": use **Review and enable** once, after which the **Developer mode** button appears for it. The Mods menu notes it on the local mod, and that mod's Steam button and Unsubscribe act on the Workshop item (unsubscribing keeps the local copy).
 - The first time the Mods menu opens, the game tells the player that mods can contain code. Keep that in mind: a mod that behaves badly hurts every modder's reputation.
 
-Workshop is available on the main game only, not on the demo or the playtest build.
+Workshop is available on the main game.
 
 ### Publishing with steamcmd
 
